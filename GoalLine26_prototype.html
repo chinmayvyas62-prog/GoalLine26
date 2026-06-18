@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GoalLine26 — FIFA World Cup 2026 Live Tracker</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
+
+  :root{
+    --pitch: #C9A86A;
+    --pitch-light: #DBC08C;
+    --ink: #EDEDEA;
+    --paper: #1B1C20;
+    --paper-dim: #15161A;
+    --live: #5FA8A0;
+    --gold: #C9A86A;
+    --line: rgba(237,237,234,0.08);
+    --text-soft: rgba(237,237,234,0.52);
+    --surface: #21232A;
+    --surface-2: #26282F;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    font-family: 'Archivo', sans-serif;
+    background: #0E0F12;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  .display{font-family:'Archivo Black', sans-serif;}
+  .mono{font-family:'JetBrains Mono', monospace;}
+
+  /* ===== App shell ===== */
+  .app{
+    max-width: 430px;
+    margin: 24px auto;
+    background: var(--paper);
+    border-radius: 28px;
+    overflow: hidden;
+    box-shadow: 0 30px 70px -20px rgba(0,0,0,0.65), 0 0 0 1px rgba(255,255,255,0.04);
+    min-height: 870px;
+    display:flex;
+    flex-direction:column;
+    position:relative;
+  }
+
+  /* ===== Live ticker (signature element) ===== */
+  .ticker{
+    background: var(--paper-dim);
+    color: var(--text-soft);
+    overflow:hidden;
+    white-space:nowrap;
+    padding: 7px 0;
+    position:relative;
+    border-bottom: 1px solid var(--line);
+  }
+  .ticker-track{
+    display:inline-flex;
+    gap: 28px;
+    animation: scroll 22s linear infinite;
+    padding-left: 100%;
+  }
+  @keyframes scroll{ from{transform:translateX(0)} to{transform:translateX(-100%)} }
+  .ticker-item{font-size:11px; font-weight:600; letter-spacing:0.3px; display:inline-flex; align-items:center; gap:6px; color:var(--ink);}
+  .pulse-dot{width:6px; height:6px; border-radius:50%; background:var(--live); display:inline-block; animation: pulse 1.4s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{opacity:1; transform:scale(1)} 50%{opacity:0.4; transform:scale(0.8)}}
+
+  /* ===== Top header ===== */
+  .topbar{
+    background: var(--paper-dim);
+    color: var(--ink);
+    padding: 18px 20px 16px;
+    display:flex; align-items:center; justify-content:space-between;
+    border-bottom: 1px solid var(--line);
+  }
+  .brand{display:flex; align-items:center; gap:9px;}
+  .brand-mark{
+    width:30px; height:30px; background:var(--pitch); border-radius:7px;
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Archivo Black'; color:var(--paper-dim); font-size:14px;
+  }
+  .brand-name{font-family:'Archivo Black'; font-size:17px; letter-spacing:-0.2px; color:var(--ink);}
+  .brand-name span{color:var(--gold);}
+  .icon-btn{width:34px; height:34px; border-radius:50%; background:var(--surface); display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:15px;}
+
+  /* ===== Content area ===== */
+  .screen{ display:none; flex:1; overflow-y:auto; padding-bottom: 90px; background:var(--paper); }
+  .screen.active{ display:block; animation: fadein 0.25s ease; }
+  @keyframes fadein{ from{opacity:0; transform:translateY(6px)} to{opacity:1; transform:translateY(0)} }
+
+  .section-pad{padding: 18px 20px;}
+  .eyebrow{font-size:11px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; color:var(--pitch); margin-bottom:10px; display:flex; align-items:center; gap:7px;}
+  .h1{font-family:'Archivo Black'; font-size:22px; line-height:1.15; margin-bottom:4px; color:var(--ink);}
+  .sub{font-size:13px; color:var(--text-soft); margin-bottom:16px;}
+
+  /* ===== Match card ===== */
+  .match-card{
+    background:var(--surface); border-radius:16px; padding:16px; margin-bottom:12px;
+    border:1px solid var(--line); cursor:pointer; transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .match-card:hover{ transform: translateY(-2px); box-shadow: 0 14px 30px -14px rgba(0,0,0,0.5); }
+  .match-meta{display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;}
+  .group-tag{font-size:10px; font-weight:700; color:var(--text-soft); letter-spacing:0.5px; text-transform:uppercase;}
+  .live-badge{background:rgba(95,168,160,0.16); color:var(--live); font-size:10px; font-weight:800; padding:3px 8px; border-radius:5px; letter-spacing:0.5px; display:flex; align-items:center; gap:5px; border:1px solid rgba(95,168,160,0.3);}
+  .live-badge .pulse-dot{background:var(--live);}
+  .ft-badge{background:var(--surface-2); color:var(--text-soft); font-size:10px; font-weight:700; padding:3px 8px; border-radius:5px;}
+  .upcoming-badge{background:rgba(201,168,106,0.14); color:var(--pitch); font-size:10px; font-weight:700; padding:3px 8px; border-radius:5px;}
+  .teams-row{display:flex; align-items:center; justify-content:space-between;}
+  .team{display:flex; align-items:center; gap:10px; flex:1;}
+  .flag{width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:800; color:#fff; flex-shrink:0; opacity:0.92;}
+  .team-name{font-size:14px; font-weight:700; color:var(--ink);}
+  .score{font-family:'Archivo Black'; font-size:22px; min-width:54px; text-align:center; color:var(--ink);}
+  .score-sep{color:var(--text-soft); font-size:18px;}
+  .match-sub{font-size:11px; color:var(--text-soft); margin-top:8px; padding-top:8px; border-top:1px solid var(--line);}
+
+  /* ===== Bottom nav ===== */
+  .bottomnav{
+    position:absolute; bottom:0; left:0; right:0; background:var(--paper-dim);
+    border-top:1px solid var(--line); display:flex; padding: 8px 6px 14px;
+    box-shadow: 0 -10px 24px -12px rgba(0,0,0,0.4);
+  }
+  .nav-item{flex:1; display:flex; flex-direction:column; align-items:center; gap:3px; cursor:pointer; padding:6px 2px; border-radius:10px; color:var(--text-soft);}
+  .nav-item.active{color:var(--pitch);}
+  .nav-icon{font-size:18px;}
+  .nav-label{font-size:9.5px; font-weight:700; letter-spacing:0.2px;}
+
+  /* ===== Section header w/ chips ===== */
+  .chip-row{display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; margin-bottom:16px;}
+  .chip{flex-shrink:0; background:var(--surface); border:1px solid var(--line); padding:7px 14px; border-radius:20px; font-size:12px; font-weight:600; cursor:pointer; color:var(--text-soft);}
+  .chip.active{background:var(--pitch); color:var(--paper-dim); border-color:var(--pitch);}
+
+  /* ===== Standings table ===== */
+  .standings-table{background:var(--surface); border-radius:16px; overflow:hidden; border:1px solid var(--line); margin-bottom:14px;}
+  .standings-head{display:grid; grid-template-columns: 28px 1fr 28px 28px 28px 32px 32px; gap:4px; padding:10px 12px; background:var(--surface-2); font-size:10px; font-weight:700; color:var(--text-soft);}
+  .standings-row{display:grid; grid-template-columns: 28px 1fr 28px 28px 28px 32px 32px; gap:4px; padding:11px 12px; align-items:center; font-size:12px; font-weight:600; border-top:1px solid var(--line); color:var(--ink);}
+  .standings-row.qualify{border-left:3px solid var(--pitch);}
+  .pos{font-family:'JetBrains Mono'; font-weight:700; color:var(--text-soft);}
+  .team-cell{display:flex; align-items:center; gap:8px;}
+  .mini-flag{width:18px; height:18px; border-radius:50%; flex-shrink:0; opacity:0.9;}
+  .pts{font-family:'JetBrains Mono'; font-weight:800; color:var(--pitch);}
+
+  /* ===== Bracket ===== */
+  .bracket-round{margin-bottom:22px;}
+  .bracket-round-title{font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.8px; color:var(--pitch); margin-bottom:10px;}
+  .bracket-match{background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin-bottom:8px;}
+  .bracket-team{display:flex; justify-content:space-between; align-items:center; padding:4px 0; font-size:12px; font-weight:600; color:var(--ink);}
+  .bracket-team.winner{font-weight:800; color:var(--pitch);}
+  .bracket-score{font-family:'JetBrains Mono'; font-weight:700;}
+
+  /* ===== Tabs ===== */
+  .tabs{display:flex; border-bottom:2px solid var(--line); margin-bottom:16px;}
+  .tab{padding:10px 14px; font-size:12.5px; font-weight:700; color:var(--text-soft); cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-2px;}
+  .tab.active{color:var(--pitch); border-bottom-color:var(--pitch);}
+
+  /* ===== Commentary ===== */
+  .commentary-item{display:flex; gap:12px; padding:12px 0; border-bottom:1px solid var(--line);}
+  .commentary-min{font-family:'JetBrains Mono'; font-weight:800; font-size:12px; color:var(--live); min-width:32px;}
+  .commentary-text{font-size:13px; line-height:1.5; color:var(--ink);}
+  .commentary-icon{font-size:14px;}
+
+  /* ===== Stat bars ===== */
+  .stat-row{margin-bottom:14px;}
+  .stat-labels{display:flex; justify-content:space-between; font-size:12px; font-weight:700; margin-bottom:6px; color:var(--ink);}
+  .stat-bar{display:flex; height:8px; border-radius:4px; overflow:hidden; background:var(--surface-2);}
+  .stat-fill-a{background:var(--pitch);}
+  .stat-fill-b{background:var(--surface-2);}
+
+  /* ===== Player / team cards ===== */
+  .player-row{display:flex; align-items:center; gap:12px; padding:11px 0; border-bottom:1px solid var(--line);}
+  .player-num{font-family:'JetBrains Mono'; font-weight:800; font-size:13px; color:var(--text-soft); width:22px;}
+  .player-avatar{width:38px; height:38px; border-radius:50%; background:var(--surface); display:flex; align-items:center; justify-content:center; font-size:14px; border:1px solid var(--line);}
+  .player-info{flex:1;}
+  .player-name{font-size:13.5px; font-weight:700; color:var(--ink);}
+  .player-pos{font-size:11px; color:var(--text-soft);}
+
+  .hero-banner{
+    background: linear-gradient(135deg, #232017 0%, #1B1C20 100%);
+    border:1px solid rgba(201,168,106,0.22);
+    color:var(--ink); border-radius:18px; padding:20px; margin-bottom:18px; position:relative; overflow:hidden;
+  }
+  .hero-banner::after{content:''; position:absolute; right:-30px; top:-30px; width:120px; height:120px; border-radius:50%; background:rgba(201,168,106,0.10);}
+
+  .news-card{display:flex; gap:12px; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:12px; margin-bottom:10px; cursor:pointer;}
+  .news-thumb{width:64px; height:64px; border-radius:10px; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:22px; background:var(--surface-2) !important;}
+  .news-title{font-size:13px; font-weight:700; line-height:1.3; margin-bottom:4px; color:var(--ink);}
+  .news-meta{font-size:10.5px; color:var(--text-soft);}
+
+  .search-input{width:100%; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:12px 14px; font-size:13px; font-family:'Archivo'; margin-bottom:16px; color:var(--ink);}
+  .search-input::placeholder{color:var(--text-soft);}
+  .search-input:focus{outline:2px solid var(--pitch); outline-offset:1px;}
+
+  .settings-row{display:flex; justify-content:space-between; align-items:center; padding:13px 0; border-bottom:1px solid var(--line); font-size:13px; font-weight:600; color:var(--ink);}
+  .toggle{width:40px; height:22px; border-radius:12px; background:var(--surface-2); position:relative; cursor:pointer;}
+  .toggle.on{background:var(--pitch);}
+  .toggle-dot{width:18px; height:18px; border-radius:50%; background:var(--ink); position:absolute; top:2px; left:2px; transition:left 0.2s; box-shadow:0 1px 3px rgba(0,0,0,0.4);}
+  .toggle.on .toggle-dot{background:var(--paper-dim);}
+  .toggle.on .toggle-dot{left:20px;}
+
+  .back-link{font-size:12px; font-weight:700; color:var(--pitch); cursor:pointer; display:inline-flex; align-items:center; gap:4px; margin-bottom:12px;}
+
+  .badge-row{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;}
+  .small-badge{font-size:10.5px; font-weight:700; background:var(--surface); padding:4px 10px; border-radius:8px; color:var(--text-soft); border:1px solid var(--line);}
+
+  ::-webkit-scrollbar{width:0; height:0;}
+
+  .proto-note{
+    max-width:430px; margin: 0 auto 14px; text-align:center; font-size:11px; color:rgba(237,237,234,0.4); font-family:'Archivo';
+  }
+</style>
+</head>
+<body style="background:#0E0F12;">
+
+<div class="proto-note">GoalLine26 — clickable prototype. Tap nav items, match cards, and tabs to explore.</div>
+
+<div class="app">
+
+  <!-- LIVE TICKER (persistent signature element) -->
+  <div class="ticker">
+    <div class="ticker-track">
+      <span class="ticker-item"><span class="pulse-dot"></span> 67' BRA 2–1 JPN</span>
+      <span class="ticker-item"><span class="pulse-dot"></span> 23' GER 0–0 GHA</span>
+      <span class="ticker-item">FT &nbsp;ARG 3–0 KSA</span>
+      <span class="ticker-item"><span class="pulse-dot"></span> 81' POR 1–1 MEX</span>
+      <span class="ticker-item">FT &nbsp;FRA 2–2 MAR</span>
+      <span class="ticker-item">Next: ENG vs USA — 8:00 PM ET</span>
+      <span class="ticker-item"><span class="pulse-dot"></span> 67' BRA 2–1 JPN</span>
+      <span class="ticker-item"><span class="pulse-dot"></span> 23' GER 0–0 GHA</span>
+      <span class="ticker-item">FT &nbsp;ARG 3–0 KSA</span>
+      <span class="ticker-item"><span class="pulse-dot"></span> 81' POR 1–1 MEX</span>
+    </div>
+  </div>
+
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark">G</div>
+      <div class="brand-name">Goal<span>Line</span>26</div>
+    </div>
+    <div class="icon-btn">🔔</div>
+  </div>
+
+  <!-- ============ SCREEN 1: HOME / LIVE FEED ============ -->
+  <div class="screen active" id="screen-home">
+    <div class="section-pad">
+      <div class="hero-banner">
+        <div style="font-size:11px; font-weight:700; letter-spacing:0.8px; opacity:0.8; margin-bottom:6px;">DAY 8 OF 39 · GROUP STAGE</div>
+        <div class="display" style="font-size:19px; line-height:1.3;">12 groups. 48 teams.<br>One World Cup.</div>
+        <div style="font-size:11px; opacity:0.75; margin-top:8px;">16 host cities across USA · Mexico · Canada</div>
+      </div>
+
+      <div class="eyebrow">⚡ Live Now</div>
+      <div class="match-card" onclick="showScreen('screen-match')">
+        <div class="match-meta">
+          <span class="group-tag">Group E · Stadium Azteca</span>
+          <span class="live-badge"><span class="pulse-dot"></span> 67'</span>
+        </div>
+        <div class="teams-row">
+          <div class="team"><div class="flag" style="background:#009C3B;">BRA</div><div class="team-name">Brazil</div></div>
+          <div class="score">2 <span class="score-sep">–</span> 1</div>
+          <div class="team" style="justify-content:flex-end;"><div class="team-name">Japan</div><div class="flag" style="background:#BC002D;">JPN</div></div>
+        </div>
+        <div class="match-sub">⚽ 52' Rodrigo · ⚽ 61' Endo · 🟨 58' Silva</div>
+      </div>
+
+      <div class="match-card" onclick="showScreen('screen-match')">
+        <div class="match-meta">
+          <span class="group-tag">Group B · MetLife Stadium</span>
+          <span class="live-badge"><span class="pulse-dot"></span> 23'</span>
+        </div>
+        <div class="teams-row">
+          <div class="team"><div class="flag" style="background:#000000;">GER</div><div class="team-name">Germany</div></div>
+          <div class="score">0 <span class="score-sep">–</span> 0</div>
+          <div class="team" style="justify-content:flex-end;"><div class="team-name">Ghana</div><div class="flag" style="background:#CE1126;">GHA</div></div>
+        </div>
+        <div class="match-sub">Possession 58% – 42% · 3 shots on target</div>
+      </div>
+
+      <div class="eyebrow" style="margin-top:20px;">🗓️ Up Next</div>
+      <div class="match-card">
+        <div class="match-meta">
+          <span class="group-tag">Group F · BC Place, Vancouver</span>
+          <span class="upcoming-badge">8:00 PM ET</span>
+        </div>
+        <div class="teams-row">
+          <div class="team"><div class="flag" style="background:#1A3E6F;">ENG</div><div class="team-name">England</div></div>
+          <div class="score">VS</div>
+          <div class="team" style="justify-content:flex-end;"><div class="team-name">USA</div><div class="flag" style="background:#B22234;">USA</div></div>
+        </div>
+      </div>
+
+      <div class="eyebrow" style="margin-top:20px;">✅ Full Time</div>
+      <div class="match-card">
+        <div class="match-meta">
+          <span class="group-tag">Group C · AT&T Stadium</span>
+          <span class="ft-badge">FULL TIME</span>
+        </div>
+        <div class="teams-row">
+          <div class="team"><div class="flag" style="background:#75AADB;">ARG</div><div class="team-name">Argentina</div></div>
+          <div class="score">3 <span class="score-sep">–</span> 0</div>
+          <div class="team" style="justify-content:flex-end;"><div class="team-name">Saudi Arabia</div><div class="flag" style="background:#006C35;">KSA</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ SCREEN 2: MATCH CENTER ============ -->
+  <div class="screen" id="screen-match">
+    <div class="section-pad">
+      <div class="back-link" onclick="showScreen('screen-home')">← Back to live feed</div>
+      <div class="match-card" style="margin-bottom:18px;">
+        <div class="match-meta">
+          <span class="group-tag">Group E · Estadio Azteca, Mexico City</span>
+          <span class="live-badge"><span class="pulse-dot"></span> 67'</span>
+        </div>
+        <div class="teams-row">
+          <div class="team"><div class="flag" style="background:#009C3B;">BRA</div><div class="team-name">Brazil</div></div>
+          <div class="score">2 <span class="score-sep">–</span> 1</div>
+          <div class="team" style="justify-content:flex-end;"><div class="team-name">Japan</div><div class="flag" style="background:#BC002D;">JPN</div></div>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <div class="tab active" onclick="showTab(this,'tab-commentary')">Commentary</div>
+        <div class="tab" onclick="showTab(this,'tab-lineups')">Lineups</div>
+        <div class="tab" onclick="showTab(this,'tab-stats')">Stats</div>
+      </div>
+
+      <div id="tab-commentary" class="tab-pane">
+        <div class="commentary-item">
+          <div class="commentary-min">67'</div>
+          <div class="commentary-text"><span class="commentary-icon">🔄</span> Brazil bring on Martinelli for the tiring Rodrigo, fresh legs down the left.</div>
+        </div>
+        <div class="commentary-item">
+          <div class="commentary-min">61'</div>
+          <div class="commentary-text"><span class="commentary-icon">⚽</span> <strong>GOAL!</strong> Endo equalizes momentarily with a thunderous strike from 25 yards — 2-1.</div>
+        </div>
+        <div class="commentary-item">
+          <div class="commentary-min">58'</div>
+          <div class="commentary-text"><span class="commentary-icon">🟨</span> Silva picks up a booking for a late challenge near the touchline.</div>
+        </div>
+        <div class="commentary-item">
+          <div class="commentary-min">52'</div>
+          <div class="commentary-text"><span class="commentary-icon">⚽</span> <strong>GOAL!</strong> Rodrigo taps in from close range after a goalkeeping error — 2-0.</div>
+        </div>
+        <div class="commentary-item">
+          <div class="commentary-min">45+2'</div>
+          <div class="commentary-text">Half-time whistle. Brazil lead through Vinicius' first-half strike.</div>
+        </div>
+      </div>
+
+      <div id="tab-lineups" class="tab-pane" style="display:none;">
+        <div class="eyebrow">Brazil — Starting XI</div>
+        <div class="player-row"><div class="player-num">1</div><div class="player-avatar">🧤</div><div class="player-info"><div class="player-name">Alisson</div><div class="player-pos">Goalkeeper</div></div></div>
+        <div class="player-row"><div class="player-num">4</div><div class="player-avatar">🛡️</div><div class="player-info"><div class="player-name">Marquinhos</div><div class="player-pos">Centre-back</div></div></div>
+        <div class="player-row"><div class="player-num">10</div><div class="player-avatar">⭐</div><div class="player-info"><div class="player-name">Vinicius Jr.</div><div class="player-pos">Forward</div></div></div>
+        <div class="player-row"><div class="player-num">9</div><div class="player-avatar">⚽</div><div class="player-info"><div class="player-name">Rodrigo</div><div class="player-pos">Forward</div></div></div>
+        <div class="eyebrow" style="margin-top:16px;">Bench</div>
+        <div class="player-row"><div class="player-num">11</div><div class="player-avatar">🔄</div><div class="player-info"><div class="player-name">Martinelli</div><div class="player-pos">Forward</div></div></div>
+      </div>
+
+      <div id="tab-stats" class="tab-pane" style="display:none;">
+        <div class="stat-row">
+          <div class="stat-labels"><span>58%</span><span>Possession</span><span>42%</span></div>
+          <div class="stat-bar"><div class="stat-fill-a" style="width:58%;"></div><div class="stat-fill-b" style="width:42%;"></div></div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-labels"><span>9</span><span>Shots on Target</span><span>4</span></div>
+          <div class="stat-bar"><div class="stat-fill-a" style="width:69%;"></div><div class="stat-fill-b" style="width:31%;"></div></div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-labels"><span>1</span><span>Yellow Cards</span><span>0</span></div>
+          <div class="stat-bar"><div class="stat-fill-a" style="width:100%;"></div></div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-labels"><span>5</span><span>Corners</span><span>3</span></div>
+          <div class="stat-bar"><div class="stat-fill-a" style="width:62%;"></div><div class="stat-fill-b" style="width:38%;"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ SCREEN 3: SCHEDULE / FIXTURES ============ -->
+  <div class="screen" id="screen-schedule">
+    <div class="section-pad">
+      <div class="h1">Fixtures</div>
+      <div class="sub">104 matches · 39 days · 16 host cities</div>
+      <div class="chip-row">
+        <div class="chip active">All</div>
+        <div class="chip">By Date</div>
+        <div class="chip">By Group</div>
+        <div class="chip">By Venue</div>
+      </div>
+
+      <div class="eyebrow">Today, June 18</div>
+      <div class="match-card">
+        <div class="match-meta"><span class="group-tag">Group E · Mexico City</span><span class="live-badge"><span class="pulse-dot"></span> LIVE</span></div>
+        <div class="teams-row"><div class="team"><div class="flag" style="background:#009C3B;">BRA</div><div class="team-name">Brazil</div></div><div class="score">2–1</div><div class="team" style="justify-content:flex-end;"><div class="team-name">Japan</div><div class="flag" style="background:#BC002D;">JPN</div></div></div>
+      </div>
+      <div class="match-card">
+        <div class="match-meta"><span class="group-tag">Group F · Vancouver</span><span class="upcoming-badge">8:00 PM ET</span></div>
+        <div class="teams-row"><div class="team"><div class="flag" style="background:#1A3E6F;">ENG</div><div class="team-name">England</div></div><div class="score">VS</div><div class="team" style="justify-content:flex-end;"><div class="team-name">USA</div><div class="flag" style="background:#B22234;">USA</div></div></div>
+      </div>
+
+      <div class="eyebrow" style="margin-top:18px;">Tomorrow, June 19</div>
+      <div class="match-card">
+        <div class="match-meta"><span class="group-tag">Group G · Toronto</span><span class="upcoming-badge">2:00 PM ET</span></div>
+        <div class="teams-row"><div class="team"><div class="flag" style="background:#002395;">FRA</div><div class="team-name">France</div></div><div class="score">VS</div><div class="team" style="justify-content:flex-end;"><div class="team-name">Morocco</div><div class="flag" style="background:#C1272D;">MAR</div></div></div>
+      </div>
+      <div class="match-card">
+        <div class="match-meta"><span class="group-tag">Group H · Seattle</span><span class="upcoming-badge">5:00 PM ET</span></div>
+        <div class="teams-row"><div class="team"><div class="flag" style="background:#DA020E;">CAN</div><div class="team-name">Canada</div></div><div class="score">VS</div><div class="team" style="justify-content:flex-end;"><div class="team-name">Belgium</div><div class="flag" style="background:#FDDA24;">BEL</div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ SCREEN 4: GROUP STANDINGS ============ -->
+  <div class="screen" id="screen-standings">
+    <div class="section-pad">
+      <div class="h1">Group Standings</div>
+      <div class="sub">Top 2 per group + best 8 third-place teams advance</div>
+      <div class="chip-row">
+        <div class="chip active">Group E</div>
+        <div class="chip">Group A</div>
+        <div class="chip">Group B</div>
+        <div class="chip">Group C</div>
+        <div class="chip">Group D</div>
+      </div>
+
+      <div class="standings-table">
+        <div class="standings-head"><span>#</span><span>Team</span><span>P</span><span>W</span><span>D</span><span>GD</span><span>Pts</span></div>
+        <div class="standings-row qualify"><span class="pos">1</span><div class="team-cell"><div class="mini-flag" style="background:#009C3B;"></div>Brazil</div><span>2</span><span>2</span><span>0</span><span>+5</span><span class="pts">6</span></div>
+        <div class="standings-row qualify"><span class="pos">2</span><div class="team-cell"><div class="mini-flag" style="background:#003580;"></div>Croatia</div><span>2</span><span>1</span><span>1</span><span>+1</span><span class="pts">4</span></div>
+        <div class="standings-row"><span class="pos">3</span><div class="team-cell"><div class="mini-flag" style="background:#BC002D;"></div>Japan</div><span>2</span><span>1</span><span>0</span><span>0</span><span class="pts">3</span></div>
+        <div class="standings-row"><span class="pos">4</span><div class="team-cell"><div class="mini-flag" style="background:#CE1126;"></div>Tunisia</div><span>2</span><span>0</span><span>1</span><span>-6</span><span class="pts">1</span></div>
+      </div>
+      <div class="badge-row">
+        <span class="small-badge">🟢 Qualifying position</span>
+        <span class="small-badge">P = Played</span>
+        <span class="small-badge">GD = Goal Difference</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ SCREEN 5: KNOCKOUT BRACKET ============ -->
+  <div class="screen" id="screen-bracket">
+    <div class="section-pad">
+      <div class="h1">Knockout Bracket</div>
+      <div class="sub">Round of 32 begins after group stage concludes</div>
+
+      <div class="bracket-round">
+        <div class="bracket-round-title">Round of 32</div>
+        <div class="bracket-match">
+          <div class="bracket-team"><span>Group A Winner</span><span class="bracket-score">TBD</span></div>
+          <div class="bracket-team"><span>Group C 3rd Place</span><span class="bracket-score">TBD</span></div>
+        </div>
+        <div class="bracket-match">
+          <div class="bracket-team winner"><span>Argentina</span><span class="bracket-score">3</span></div>
+          <div class="bracket-team"><span>Group D Runner-up</span><span class="bracket-score">0</span></div>
+        </div>
+      </div>
+
+      <div class="bracket-round">
+        <div class="bracket-round-title">Round of 16</div>
+        <div class="bracket-match">
+          <div class="bracket-team"><span>Winner R32-1</span><span class="bracket-score">–</span></div>
+          <div class="bracket-team"><span>Winner R32-2</span><span class="bracket-score">–</span></div>
+        </div>
+      </div>
+
+      <div class="bracket-round">
+        <div class="bracket-round-title">Quarter-Finals → Final</div>
+        <div class="bracket-match">
+          <div class="bracket-team"><span style="color:var(--text-soft);">Path opens after Round of 16</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ SCREEN 6: TEAM PAGE ============ -->
+  <div class="screen" id="screen-team">
+    <div class="section-pad">
+      <div class="hero-banner" style="display:flex; align-items:center; gap:14px;">
+        <div class="flag" style="background:#009C3B; width:50px; height:50px; font-size:18px;">BRA</div>
+        <div>
+          <div class="display" style="font-size:19px;">Brazil</div>
+          <div style="font-size:11px; opacity:0.8;">Group E · 1st Place</div>
+        </div>
+      </div>
+
+      <div class="eyebrow">Recent Form</div>
+      <div class="badge-row">
+        <span class="small-badge" style="background:var(--pitch); color:#fff;">W</span>
+        <span class="small-badge" style="background:var(--pitch); color:#fff;">W</span>
+        <span class="small-badge">D</span>
+        <span class="small-badge" style="background:var(--pitch); color:#fff;">W</span>
+      </div>
+
+      <div class="eyebrow" style="margin-top:8px;">Squad Highlights</div>
+      <div class="player-row"><div class="player-num">10</div><div class="player-avatar">⭐</div><div class="player-info"><div class="player-name">Vinicius Jr.</div><div class="player-pos">Forward · 3 goals</div></div></div>
+      <div class="player-row"><div class="player-num">9</div><div class="player-avatar">⚽</div><div class="player-info"><div class="player-name">Rodrigo</div><div class="player-pos">Forward · 2 goals</div></div></div>
+      <div class="player-row"><div class="player-num">1</div><div class="player-avatar">🧤</div><div class="player-info"><div class="player-name">Alisson</div><div class="player-pos">Goalkeeper · 2 clean sheets</div></div></div>
+
+      <div class="eyebrow" style="margin-top:16px;">Upcoming Fixture</div>
+      <div class="match-card">
+        <div class="match-meta"><span class="group-tag">Group E · Final matchday</span><span class="upcoming-badge">June 21</span></div>
+        <div class="teams-row"><div class="team"><div class="flag" style="background:#009C3B;">BRA</div><div class="team-name">Brazil</div></div><div class="score">VS</div><div class="team" style="justify-content:flex-end;"><div class="team-name">Croatia</div><div class="flag" style="background:#003580;">CRO</div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ SCREEN 7: PLAYER PROFILE ============ -->
+  <div class="screen" id="screen-player">
+    <div class="section-pad">
+      <div class="back-link" onclick="showScreen('screen-team')">← Back to team</div>
+      <div class="hero-banner" style="display:flex; align-items:center; gap:14px;">
+        <div class="player-avatar" style="width:56px; height:56px; font-size:24px; background:rgba(255,255,255,0.15);">⭐</div>
+        <div>
+          <div class="display" style="font-size:18px;">Vinicius Jr.</div>
+          <div style="font-size:11px; opacity:0.8;">Forward · #10 · Brazil</div>
+        </div>
+      </div>
+
+      <div class="standings-table" style="margin-top:4px;">
+        <div class="standings-row" style="grid-template-columns: 1fr 1fr 1fr;"><span>Goals</span><span>Assists</span><span>Minutes</span></div>
+        <div class="standings-row" style="grid-template-columns: 1fr 1fr 1fr; border-top:none;"><span class="pts">3</span><span class="pts">1</span><span class="pts">180'</span></div>
+      </div>
+
+      <div class="eyebrow" style="margin-top:14px;">Bio</div>
+      <div class="sub" style="margin-bottom:0;">Age 25 · Real Madrid · Right Winger. Top scorer for Brazil so far this tournament, with a goal in each group-stage match played.</div>
+    </div>
+  </div>
+
+  <!-- ============ SCREEN 8: NEWS FEED ============ -->
+  <div class="screen" id="screen-news">
+    <div class="section-pad">
+      <div class="h1">News & Tournament Info</div>
+      <div class="chip-row">
+        <div class="chip active">Latest</div>
+        <div class="chip">Golden Boot</div>
+        <div class="chip">Host Cities</div>
+      </div>
+
+      <div class="news-card">
+        <div class="news-thumb" style="background:#FFE8E8;">⚽</div>
+        <div><div class="news-title">Vinicius Jr. leads Golden Boot race after hat-trick of matchday goals</div><div class="news-meta">2 hours ago · Match Report</div></div>
+      </div>
+      <div class="news-card">
+        <div class="news-thumb" style="background:#E8F0FF;">🏟️</div>
+        <div><div class="news-title">Inside Estadio Azteca: the first stadium to host matches in three World Cups</div><div class="news-meta">5 hours ago · Feature</div></div>
+      </div>
+      <div class="news-card">
+        <div class="news-thumb" style="background:#FFF6E0;">📊</div>
+        <div><div class="news-title">Third-place qualification race tightens as Group F finishes</div><div class="news-meta">Yesterday · Analysis</div></div>
+      </div>
+
+      <div class="eyebrow" style="margin-top:18px;">🥇 Golden Boot Leaderboard</div>
+      <div class="standings-table">
+        <div class="standings-row" style="border-top:none;"><span class="pos">1</span><div class="team-cell"><div class="mini-flag" style="background:#009C3B;"></div>Vinicius Jr.</div><span></span><span></span><span></span><span class="pts">3</span></div>
+        <div class="standings-row"><span class="pos">2</span><div class="team-cell"><div class="mini-flag" style="background:#75AADB;"></div>L. Martinez</div><span></span><span></span><span></span><span class="pts">2</span></div>
+        <div class="standings-row"><span class="pos">3</span><div class="team-cell"><div class="mini-flag" style="background:#002395;"></div>K. Mbappe</div><span></span><span></span><span></span><span class="pts">2</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ SCREEN 9: SEARCH + FAVORITES/SETTINGS ============ -->
+  <div class="screen" id="screen-search">
+    <div class="section-pad">
+      <div class="h1">Search</div>
+      <input class="search-input" placeholder="Search teams, players, matches...">
+
+      <div class="eyebrow">⭐ Your Favorites</div>
+      <div class="player-row"><div class="player-avatar" style="background:#009C3B; color:#fff;">BRA</div><div class="player-info"><div class="player-name">Brazil</div><div class="player-pos">Team · Notifications on</div></div><div class="toggle on"><div class="toggle-dot"></div></div></div>
+      <div class="player-row"><div class="player-avatar">⭐</div><div class="player-info"><div class="player-name">Vinicius Jr.</div><div class="player-pos">Player · Notifications on</div></div><div class="toggle on"><div class="toggle-dot"></div></div></div>
+
+      <div class="eyebrow" style="margin-top:18px;">⚙️ Settings</div>
+      <div class="settings-row">Match reminders <div class="toggle on"><div class="toggle-dot"></div></div></div>
+      <div class="settings-row">Goal alerts <div class="toggle on"><div class="toggle-dot"></div></div></div>
+      <div class="settings-row">Daily digest <div class="toggle"><div class="toggle-dot"></div></div></div>
+    </div>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <div class="bottomnav">
+    <div class="nav-item active" data-nav="screen-home" onclick="showScreen('screen-home', this)"><span class="nav-icon">🏠</span><span class="nav-label">Home</span></div>
+    <div class="nav-item" data-nav="screen-schedule" onclick="showScreen('screen-schedule', this)"><span class="nav-icon">📅</span><span class="nav-label">Fixtures</span></div>
+    <div class="nav-item" data-nav="screen-standings" onclick="showScreen('screen-standings', this)"><span class="nav-icon">📊</span><span class="nav-label">Standings</span></div>
+    <div class="nav-item" data-nav="screen-bracket" onclick="showScreen('screen-bracket', this)"><span class="nav-icon">🏆</span><span class="nav-label">Bracket</span></div>
+    <div class="nav-item" data-nav="screen-news" onclick="showScreen('screen-news', this)"><span class="nav-icon">📰</span><span class="nav-label">News</span></div>
+    <div class="nav-item" data-nav="screen-search" onclick="showScreen('screen-search', this)"><span class="nav-icon">🔍</span><span class="nav-label">Search</span></div>
+  </div>
+
+</div>
+
+<script>
+  function showScreen(id, navEl){
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    document.getElementById(id).scrollTop = 0;
+
+    // sync bottom nav highlight if this screen has a nav entry
+    var navTarget = document.querySelector('.nav-item[data-nav="'+id+'"]');
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    if(navTarget){ navTarget.classList.add('active'); }
+  }
+
+  function showTab(el, paneId){
+    var tabsContainer = el.parentElement;
+    tabsContainer.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    el.classList.add('active');
+    var allPanes = tabsContainer.parentElement.querySelectorAll('.tab-pane');
+    allPanes.forEach(p => p.style.display = 'none');
+    document.getElementById(paneId).style.display = 'block';
+  }
+
+  // make team page reachable from team flag/name clicks on home & standings (simple demo wiring)
+  document.addEventListener('DOMContentLoaded', function(){
+    var teamLinks = document.querySelectorAll('.standings-row .team-cell');
+    teamLinks.forEach(function(t){
+      t.style.cursor = 'pointer';
+      t.addEventListener('click', function(){ showScreen('screen-team'); });
+    });
+  });
+</script>
+
+</body>
+</html>
